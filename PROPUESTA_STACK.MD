@@ -18,7 +18,7 @@ Esta propuesta evalúa **únicamente** las opciones tecnológicas permitidas por
 | Categoría | Opciones permitidas |
 |-----------|---------------------|
 | Backend | Node.js (con Express o NestJS) vs. Spring Boot |
-| Persistencia (Base de Datos) | PostgreSQL vs. MySQL |
+| Persistencia (Base de Datos) | MongoDB |
 | ORM | Prisma (para Node.js) vs. Spring Data JPA (para Java) |
 | Frontend | React vs. Vue vs. HTML/CSS/JavaScript puro |
 | Seguridad | JWT + bcrypt (obligatorio) |
@@ -75,27 +75,16 @@ Esta propuesta evalúa **únicamente** las opciones tecnológicas permitidas por
 
 ## 3. EVALUACIÓN — CAPA DE PERSISTENCIA (BASE DE DATOS)
 
-### 3.1 Opción A: PostgreSQL
+### 3.1 Opción A: MongoDB
 
-**Función:** Sistema de gestión de base de datos relacional objeto-relacional que almacena usuarios, roles, incidencias, categorías, estados, historial y asignaciones con integridad referencial.
-
-| Aspecto | Evaluación |
-|---------|------------|
-| **Ventajas** | - Cumple estrictamente con ACID y estándares SQL.<br>- Soporte avanzado para tipos de datos, restricciones y transacciones.<br>- Muy buena integración con Prisma y ORMs en general.<br>- Gratuito y de código abierto. |
-| **Desventajas** | - Configuración inicial ligeramente más detallada que MySQL en algunos entornos.<br>- Requiere conocimiento de consultas SQL avanzadas para reportes complejos. |
-| **Curva de aprendizaje** | Media (SQL estándar). |
-| **Adecuación al tiempo limitado** | Alta. Es estable y bien documentada. |
-
-### 3.2 Opción B: MySQL
-
-**Función:** Sistema de gestión de base de datos relacional ampliamente usado que almacena las mismas entidades con integridad referencial.
+**Función:** Base de datos NoSQL orientada a documentos que almacena usuarios, roles, incidencias, categorías, estados, historial y asignaciones en formato BSON/JSON, permitiendo esquemas flexibles y consultas rápidas.
 
 | Aspecto | Evaluación |
 |---------|------------|
-| **Ventajas** | - Muy popular, fácil de instalar y configurar.<br>- Amplia documentación y comunidad.<br>- Buen rendimiento para lecturas frecuentes. |
-| **Desventajas** | - Algunas funcionalidades avanzadas (tipos de datos JSON, restricciones complejas) pueden comportarse diferente que en PostgreSQL.<br>- Históricamente menos estricto con ciertos estándares SQL en modos predeterminados. |
-| **Curva de aprendizaje** | Media (SQL estándar). |
-| **Adecuación al tiempo limitado** | Alta, aunque ligeramente inferior a PostgreSQL para integración con Prisma. |
+| **Ventajas** | - Esquema flexible ideal para el historial inmutable de incidencias (documentos anidados).<br>- Integración nativa con Prisma mediante conector MongoDB.<br>- Escalable y de alto rendimiento para lecturas/escrituras de incidencias.<br>- Localmente ya instalado en el equipo, sin dependencias adicionales de servidor SQL.<br>- Gratuito y de código abierto. |
+| **Desventajas** | - No es relacional (no hay joins nativos; se maneja mediante referencias o embebido).<br>- Consistencia eventual por defecto (configurable).<br>- Requiere configuración de replicaSet para algunas operaciones de Prisma. |
+| **Curva de aprendizaje** | Media (consultas MQL y modelado de documentos). |
+| **Adecuación al tiempo limitado** | Alta. Ya está instalado localmente y Prisma simplifica el acceso. |
 
 
 ---
@@ -223,7 +212,7 @@ No se evalúan alternativas para seguridad porque los lineamientos exigen JWT y 
 | Capa | Tecnología recomendada | Justificación principal |
 |------|------------------------|-------------------------|
 | **Backend** | Node.js + Express | Lenguaje único con el frontend, desarrollo rápido, mínima curva de aprendizaje, ideal para <500 usuarios concurrentes y despliegue sencillo. |
-| **Persistencia (BD)** | PostgreSQL | Cumple ACID, excelente integración con Prisma, estable, gratuito y adecuado para integridad referencial de incidencias, usuarios y roles. |
+| **Persistencia (BD)** | MongoDB | Base de datos NoSQL local ya instalada, esquema flexible para historial inmutable, excelente integración con Prisma. |
 | **ORM** | Prisma | Schema único y declarativo, cliente tipado, migraciones sencillas, alta productividad para un estudiante con tiempo limitado. |
 | **Frontend** | React | Ecosistema amplio, componentes reutilizables, ideal para dashboards de indicadores y formularios de incidencias, gran cantidad de tutoriales. |
 | **Seguridad** | JWT + bcrypt | Obligatorio por lineamientos; autenticación stateless para SPA y cifrado de contraseñas seguro. |

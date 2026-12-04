@@ -114,15 +114,15 @@ Antes de considerar una fase completada, debe cumplirse lo siguiente:
 
 ## 5. FASE 2 — BASE DE DATOS
 
-**Objetivo:** Diseñar el modelo de datos completo con Prisma, definir los 5 roles, categorías, incidencias con ubicación obligatoria, historial inmutable, ejecutar migraciones y poblar datos iniciales (seed).
+**Objetivo:** Diseñar el modelo de datos completo con Prisma, definir los 5 roles, categorías, incidencias con ubicación obligatoria, historial inmutable, ejecutar `prisma db push` y poblar datos iniciales (seed) sobre MongoDB local.
 
-### T06 — Instalar y configurar Prisma con PostgreSQL
+### T06 — Instalar y configurar Prisma con MongoDB
 
-- **Descripción:** Instalar Prisma como dependencia de desarrollo y producción, inicializar prisma/schema.prisma y configurar el proveedor PostgreSQL.
+- **Descripción:** Instalar Prisma como dependencia de desarrollo y producción, inicializar prisma/schema.prisma y configurar el proveedor MongoDB.
 - **Archivos que deberán crearse o modificarse:** `backend/prisma/schema.prisma`, `backend/package.json` (prisma como dependencia).
 - **Dependencias:** T02, T04.
-- **Resultado esperado:** Prisma inicializado, archivo schema.prisma con configuración de PostgreSQL y cliente generado.
-- **Criterios de terminación:** `npx prisma init` ejecutado, schema.prisma apunta a PostgreSQL mediante DATABASE_URL.
+- **Resultado esperado:** Prisma inicializado, archivo schema.prisma con configuración de MongoDB y cliente generado.
+- **Criterios de terminación:** `npx prisma init` ejecutado, schema.prisma apunta a MongoDB mediante DATABASE_URL.
 - **Pruebas:** Ejecutar `npx prisma validate` y verificar que no haya errores de configuración.
 
 ### T07 — Definir modelo de Usuarios y Roles (5 actores)
@@ -152,14 +152,14 @@ Antes de considerar una fase completada, debe cumplirse lo siguiente:
 - **Criterios de terminación:** schema.prisma compila y la entidad historial está correctamente relacionada con Incidencia.
 - **Pruebas:** `npx prisma validate` exitoso; revisar que exista relación entre Incidence e IncidenceHistory.
 
-### T10 — Ejecutar migraciones iniciales de base de datos
+### T10 — Ejecutar prisma db push contra MongoDB
 
-- **Descripción:** Generar y ejecutar la primera migración de Prisma contra PostgreSQL (local o Docker) para crear tablas según schema.prisma.
-- **Archivos que deberán crearse o modificarse:** `backend/prisma/migrations/` (archivos de migración generados), `backend/prisma/schema.prisma` (posibles ajustes tras migración).
+- **Descripción:** Ejecutar `npx prisma db push` para crear las colecciones en MongoDB local según schema.prisma.
+- **Archivos que deberán crearse o modificarse:** `backend/prisma/schema.prisma` (posibles ajustes tras el push).
 - **Dependencias:** T06, T07, T08, T09.
-- **Resultado esperado:** Tablas creadas en PostgreSQL: users, roles, categories, incidences, incidence_histories.
-- **Criterios de terminación:** `npx prisma migrate dev` ejecutado sin errores; tablas visibles en la base de datos.
-- **Pruebas:** Conectar a PostgreSQL y listar tablas para verificar su existencia.
+- **Resultado esperado:** Colecciones creadas en MongoDB: users, roles, categories, incidences, incidence_histories.
+- **Criterios de terminación:** `npx prisma db push` ejecutado sin errores; colecciones visibles en MongoDB.
+- **Pruebas:** Conectar a MongoDB y listar colecciones para verificar su existencia.
 
 ### T11 — Crear seed inicial de datos (roles, categorías, usuario administrador)
 
