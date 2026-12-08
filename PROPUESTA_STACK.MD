@@ -9,6 +9,8 @@
 **Arquitectura base:** Cliente-Servidor por capas (Frontend SPA + Backend API REST + Base de Datos Relacional) — APROBADA  
 **Fuentes:** ANALISIS_PROBLEMA.md (v1.0), matriz_actores.md (v1.1), PROPUESTA_ARQUITECTURA.MD (v1.0)
 
+> **Nota de actualización (Fase 2 — 08/12/2026):** la implementación final usa **MySQL** como base de datos relacional (base local `unihelp`, `provider = "mysql"` en Prisma, IDs enteros autoincrementales). Las comparaciones de este documento entre MongoDB, PostgreSQL y Docker se conservan como registro histórico de la evaluación; ver `evidencias/informe_fase2_basedatos.md`.
+
 ---
 
 ## 1. CONTEXTO Y RESTRICCIONES DE SELECCIÓN

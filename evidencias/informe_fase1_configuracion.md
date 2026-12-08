@@ -29,7 +29,7 @@
 - `package.json` — Dependencias: `express`, `cors`, `dotenv`, `helmet`, `morgan`, `bcryptjs`, `jsonwebtoken`; devDependency: `nodemon`. Scripts: `dev` (nodemon), `start` (node).
 - `package-lock.json` — Archivo de bloqueo de dependencias.
 - `src/server.js` — Servidor Express con middlewares (helmet, cors, morgan, express.json) y endpoint `GET /api/health` que responde `{ status: "ok", service: "UniHelp API" }`.
-- `.env` — Variables de entorno: `PORT=3000`, `JWT_SECRET=unihelp_secret_dev_2026`, `DATABASE_URL="mongodb://127.0.0.1:27017/unihelp?replicaSet=rs0"`.
+- `.env` — Variables de entorno: `PORT=3000`, `JWT_SECRET=unihelp_secret_dev_2026`, `DATABASE_URL="mongodb://127.0.0.1:27017/unihelp?replicaSet=rs0"` (valor histórico de la Fase 1; en la Fase 2 se migró a MySQL: `DATABASE_URL="mysql://root@127.0.0.1:3306/unihelp"`).
 - `.env.example` — Ejemplo de variables de entorno.
 
 ### Frontend (`frontend/`)
@@ -67,10 +67,12 @@
 ## 5. PRÓXIMOS PASOS (PENDIENTE DE AUTORIZACIÓN)
 
 Una vez autorizado, se procederá con la **FASE 2 — BASE DE DATOS** que incluirá:
-- Instalación y configuración de Prisma con MongoDB
-- Diseño de `schema.prisma` con los 5 roles, categorías, incidencias (ubicación obligatoria) e historial inmutable
-- Ejecución de `npx prisma db push` contra MongoDB local
-- Seed inicial de datos
+- Instalación y configuración de Prisma con MySQL (ejecutado ✅)
+- Diseño de `schema.prisma` con los 5 roles, categorías, incidencias (ubicación obligatoria) e historial inmutable (ejecutado ✅)
+- Ejecución de `npx prisma db push` contra MySQL local, base de datos `unihelp` (ejecutado ✅)
+- Seed inicial de datos (ejecutado ✅)
+
+> **Nota:** la Fase 2 se ejecutó finalmente sobre **MySQL**; el detalle está en `evidencias/informe_fase2_basedatos.md`.
 
 ---
 

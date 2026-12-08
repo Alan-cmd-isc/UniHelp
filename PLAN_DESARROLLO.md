@@ -7,7 +7,7 @@
 **Autor:** Equipo de Arquitectura de Software  
 **Estado:** Borrador pendiente de aprobación  
 **Arquitectura base:** Cliente-Servidor por capas (Frontend SPA + Backend API REST + Base de Datos Relacional)  
-**Stack tecnológico aprobado:** Node.js + Express + Prisma + PostgreSQL + React + JWT + bcrypt + Docker (solo BD) + Postman + Git/GitHub  
+**Stack tecnológico aprobado:** Node.js + Express + Prisma + MySQL (local, sin Docker) + React + JWT + bcrypt + Postman + Git/GitHub  
 **Fuentes:** ANALISIS_PROBLEMA.md (v1.0), matriz_actores.md (v1.1), PROPUESTA_ARQUITECTURA.MD (v1.0), PROPUESTA_STACK.MD (v1.0)
 
 ---
@@ -114,15 +114,15 @@ Antes de considerar una fase completada, debe cumplirse lo siguiente:
 
 ## 5. FASE 2 — BASE DE DATOS
 
-**Objetivo:** Diseñar el modelo de datos completo con Prisma, definir los 5 roles, categorías, incidencias con ubicación obligatoria, historial inmutable, ejecutar `prisma db push` y poblar datos iniciales (seed) sobre MongoDB local.
+**Objetivo:** Diseñar el modelo de datos completo con Prisma, definir los 5 roles, categorías, incidencias con ubicación obligatoria, historial inmutable, ejecutar `prisma db push` y poblar datos iniciales (seed) sobre MySQL local (base de datos `unihelp`, usuario `root` sin contraseña en `127.0.0.1:3306`).
 
-### T06 — Instalar y configurar Prisma con MongoDB
+### T06 — Instalar y configurar Prisma con MySQL
 
-- **Descripción:** Instalar Prisma como dependencia de desarrollo y producción, inicializar prisma/schema.prisma y configurar el proveedor MongoDB.
+- **Descripción:** Instalar Prisma como dependencia de desarrollo y producción, inicializar prisma/schema.prisma y configurar el proveedor MySQL.
 - **Archivos que deberán crearse o modificarse:** `backend/prisma/schema.prisma`, `backend/package.json` (prisma como dependencia).
 - **Dependencias:** T02, T04.
-- **Resultado esperado:** Prisma inicializado, archivo schema.prisma con configuración de MongoDB y cliente generado.
-- **Criterios de terminación:** `npx prisma init` ejecutado, schema.prisma apunta a MongoDB mediante DATABASE_URL.
+- **Resultado esperado:** Prisma inicializado, archivo schema.prisma con configuración de MySQL (`provider = "mysql"`) y cliente generado.
+- **Criterios de terminación:** `npx prisma init` ejecutado, schema.prisma apunta a MySQL mediante `DATABASE_URL="mysql://root@127.0.0.1:3306/unihelp"`.
 - **Pruebas:** Ejecutar `npx prisma validate` y verificar que no haya errores de configuración.
 
 ### T07 — Definir modelo de Usuarios y Roles (5 actores)
@@ -152,14 +152,14 @@ Antes de considerar una fase completada, debe cumplirse lo siguiente:
 - **Criterios de terminación:** schema.prisma compila y la entidad historial está correctamente relacionada con Incidencia.
 - **Pruebas:** `npx prisma validate` exitoso; revisar que exista relación entre Incidence e IncidenceHistory.
 
-### T10 — Ejecutar prisma db push contra MongoDB
+### T10 — Ejecutar prisma db push contra MySQL
 
-- **Descripción:** Ejecutar `npx prisma db push` para crear las colecciones en MongoDB local según schema.prisma.
+- **Descripción:** Ejecutar `npx prisma db push` para crear las tablas en MySQL local según schema.prisma.
 - **Archivos que deberán crearse o modificarse:** `backend/prisma/schema.prisma` (posibles ajustes tras el push).
 - **Dependencias:** T06, T07, T08, T09.
-- **Resultado esperado:** Colecciones creadas en MongoDB: users, roles, categories, incidences, incidence_histories.
-- **Criterios de terminación:** `npx prisma db push` ejecutado sin errores; colecciones visibles en MongoDB.
-- **Pruebas:** Conectar a MongoDB y listar colecciones para verificar su existencia.
+- **Resultado esperado:** Tablas creadas en MySQL: `users`, `categories`, `incidences`, `incidence_histories` (los roles, prioridades y estados son enums de MySQL, no tablas).
+- **Criterios de terminación:** `npx prisma db push` ejecutado sin errores; tablas visibles en la base de datos `unihelp`.
+- **Pruebas:** Conectar a MySQL y listar tablas (`SHOW TABLES;`) para verificar su existencia.
 
 ### T11 — Crear seed inicial de datos (roles, categorías, usuario administrador)
 

@@ -1,68 +1,106 @@
+// Esquema de base de datos — UniHelp (Fase 2)
+// Motor: MySQL (base de datos local `unihelp`)
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
-model Role {
-  id    String @id @default(auto()) @map("_id") @db.ObjectId
-  name  String @unique
-  users User[]
+enum Role {
+  ALUMNO
+  DOCENTE
+  SOPORTE
+  COORDINADOR
+  ADMINISTRADOR
+}
+
+enum Priority {
+  BAJA
+  MEDIA
+  ALTA
+  CRITICA
+}
+
+enum Status {
+  PENDIENTE
+  ASIGNADA
+  EN_PROCESO
+  RESUELTA
+  CANCELADA
 }
 
 model User {
-  id       String   @id @default(auto()) @map("_id") @db.ObjectId
-  name     String
-  email    String   @unique
-  password String
-  role     Role     @relation(fields: [roleId], references: [id])
-  roleId   String   @db.ObjectId
-  area     String?  // Área/facultad para Coordinador
-  active   Boolean  @default(true)
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  area      String? // Área/facultad, obligatoria en la práctica para COORDINADOR
+  active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  reportedIncidences Incidence[] @relation("Reporter")
-  assignedIncidences Incidence[] @relation("Assignee")
-  historyIncidences IncidenceHistory[]
+
+  reportedIncidences Incidence[]        @relation("Reporter")
+  assignedIncidences Incidence[]        @relation("Assignee")
+  historyEntries     IncidenceHistory[]
+
+  @@map("users")
 }
 
 model Category {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  id          Int      @id @default(autoincrement())
   name        String   @unique
   description String?
   active      Boolean  @default(true)
-  incidences  Incidence[]
+
+  incidences Incidence[]
+
+  @@map("categories")
 }
 
 model Incidence {
-  id          String     @id @default(auto()) @map("_id") @db.ObjectId
+  id          Int      @id @default(autoincrement())
   title       String
   description String
-  location    String     // Ubicación / Aula / Laboratorio (obligatorio)
-  priority    String     // BAJA, MEDIA, ALTA, CRITICA
-  status      String     // PENDIENTE, ASIGNADA, EN_PROCESO, RESUELTA, CANCELADA
-  category    Category   @relation(fields: [categoryId], references: [id])
-  categoryId  String     @db.ObjectId
-  reporter    User       @relation("Reporter", fields: [reporterId], references: [id])
-  reporterId  String     @db.ObjectId
-  assignee    User?      @relation("Assignee", fields: [assigneeId], references: [id])
-  assigneeId  String?    @db.ObjectId
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  history     IncidenceHistory[]
+  location    String // Ubicación / Aula / Laboratorio (obligatorio)
+  priority    Priority @default(MEDIA)
+  status      Status   @default(PENDIENTE)
+  categoryId  Int
+  reporterId  Int
+  assigneeId  Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category Category           @relation(fields: [categoryId], references: [id])
+  reporter User               @relation("Reporter", fields: [reporterId], references: [id])
+  assignee User?              @relation("Assignee", fields: [assigneeId], references: [id])
+  history  IncidenceHistory[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([categoryId])
+  @@index([reporterId])
+  @@index([assigneeId])
+  @@map("incidences")
 }
 
 model IncidenceHistory {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  incidence    Incidence @relation(fields: [incidenceId], references: [id])
-  incidenceId  String   @db.ObjectId
-  user         User     @relation(fields: [userId], references: [id])
-  userId       String   @db.ObjectId
-  previousStatus String?
-  newStatus    String
-  comment      String?
-  createdAt    DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  incidenceId    Int
+  userId         Int
+  previousStatus Status?
+  newStatus      Status
+  comment        String?
+  createdAt      DateTime @default(now())
+
+  incidence Incidence @relation(fields: [incidenceId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([incidenceId])
+  @@index([userId])
+  @@map("incidence_histories")
 }
