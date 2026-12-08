@@ -44,6 +44,22 @@ El plan contempla el desarrollo de:
 
 **Total de tareas:** 49 tareas identificadas (T01 a T49).
 
+### ESTADO DE EJECUCIÓN (actualizado 08/12/2026)
+
+| Fase | Tareas | Estado | Evidencia |
+|------|--------|--------|-----------|
+| F1 — Configuración del proyecto | T01–T05 | ✅ Completada | `evidencias/informe_fase1_configuracion.md` |
+| F2 — Base de datos (MySQL) | T06–T12 | ✅ Completada | `evidencias/informe_fase2_basedatos.md` |
+| F3 — Usuarios y Autenticación | T13–T18 | ✅ Completada | `evidencias/informe_fase3_auth.md` |
+| F4 — Incidencias | T19–T24 | ✅ Completada | `evidencias/informe_fase4_incidencias.md` |
+| F5 — Asignaciones | T25–T28 | ✅ Completada | `evidencias/informe_fase5_asignaciones.md` |
+| F6 — Seguimiento e Historial | T29–T32 | ✅ Completada | `evidencias/informe_fase6_historial.md` |
+| F7 — Frontend React | T33–T39 | ✅ Completada | `evidencias/informe_fase7_frontend.md` |
+| F8 — Integración y cierre | T40–T44 + T46–T49 | ✅ Completada | `evidencias/informe_fase8_cierre.md` |
+| F9 — Pruebas de API | T45 | ⏳ Pendiente (colección Postman) | — |
+
+> Las reglas de negocio RB01–RB10 y el flujo completo se validaron con pruebas HTTP reales y una prueba E2E; la colección de Postman (T45) queda como entregable opcional pendiente.
+
 ---
 
 ---
