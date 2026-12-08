@@ -9,6 +9,7 @@ const authRoutes = require('./routes/auth.routes');
 const categoryRoutes = require('./routes/category.routes');
 const userRoutes = require('./routes/user.routes');
 const incidenceRoutes = require('./routes/incidence.routes');
+const assignmentRoutes = require('./routes/assignment.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,6 +30,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/incidences', incidenceRoutes);
+app.use('/api/assignments', assignmentRoutes);
 
 // Rutas no encontradas
 app.use((req, res) => {

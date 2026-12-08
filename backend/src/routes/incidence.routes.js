@@ -1,5 +1,5 @@
 const express = require('express');
-const { create, list, detail, assign, updateStatus } = require('../controllers/incidence.controller');
+const { create, list, detail, assign, selfAssign, updateStatus, stats } = require('../controllers/incidence.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
 const roleMiddleware = require('../middlewares/role.middleware');
 
@@ -9,10 +9,17 @@ router.use(authMiddleware);
 
 router.post('/', create);
 router.get('/', list);
+
+// Importante: /stats debe declararse antes de /:id para no colisionar con la ruta de detalle
+router.get('/stats', stats);
+
 router.get('/:id', detail);
 
 // Asignación/reasignación de técnico: solo Coordinador y Administrador
 router.patch('/:id/assign', roleMiddleware('COORDINADOR', 'ADMINISTRADOR'), assign);
+
+// Autoasignación: solo Personal de soporte puede tomar incidencias pendientes
+router.patch('/:id/self-assign', roleMiddleware('SOPORTE'), selfAssign);
 
 // Cambio de estado: permisos finos dentro del servicio según matriz_actores.md
 router.patch('/:id/status', updateStatus);

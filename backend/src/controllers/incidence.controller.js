@@ -46,6 +46,29 @@ async function assign(req, res, next) {
   }
 }
 
+// PATCH /api/incidences/:id/self-assign
+async function selfAssign(req, res, next) {
+  try {
+    const incidence = await incidenceService.selfAssign(req.user, req.params.id);
+    return res.status(200).json({
+      message: 'Incidencia autoasignada correctamente',
+      incidence,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/incidences/stats
+async function stats(req, res, next) {
+  try {
+    const metrics = await incidenceService.stats(req.user);
+    return res.status(200).json({ metrics });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // PATCH /api/incidences/:id/status
 async function updateStatus(req, res, next) {
   try {
@@ -59,4 +82,4 @@ async function updateStatus(req, res, next) {
   }
 }
 
-module.exports = { create, list, detail, assign, updateStatus };
+module.exports = { create, list, detail, assign, selfAssign, updateStatus, stats };

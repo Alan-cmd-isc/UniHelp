@@ -312,12 +312,124 @@ async function updateStatus(actor, id, body = {}) {
   });
 }
 
+// AUTOASIGNACIÓN: el técnico de soporte toma una incidencia PENDIENTE sin asignar
+async function selfAssign(actor, id) {
+  const incidence = await getRawIncidence(id);
+
+  if (incidence.assigneeId !== null || incidence.status !== 'PENDIENTE') {
+    throw new HttpError(
+      409,
+      'La incidencia ya no está disponible: solo se pueden tomar incidencias en estado PENDIENTE y sin técnico asignado',
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    // Actualización condicional para evitar que dos técnicos tomen la misma incidencia
+    const result = await tx.incidence.updateMany({
+      where: { id: incidence.id, status: 'PENDIENTE', assigneeId: null },
+      data: { assigneeId: actor.id, status: 'ASIGNADA' },
+    });
+
+    if (result.count === 0) {
+      throw new HttpError(409, 'La incidencia fue tomada por otro técnico');
+    }
+
+    await tx.incidenceHistory.create({
+      data: {
+        incidenceId: incidence.id,
+        userId: actor.id,
+        previousStatus: 'PENDIENTE',
+        newStatus: 'ASIGNADA',
+        comment: `Autoasignación: el técnico ${actor.email} tomó la incidencia`,
+      },
+    });
+
+    return tx.incidence.findUnique({
+      where: { id: incidence.id },
+      include: INCIDENCE_INCLUDE,
+    });
+  });
+}
+
+function countBy(rows, key, values) {
+  return values.map((value) => {
+    const row = rows.find((item) => item[key] === value);
+    return { [key]: value, count: row ? row._count._all : 0 };
+  });
+}
+
+// MÉTRICAS del dashboard respetando la visibilidad por rol
+async function stats(user) {
+  if (user.role === 'ALUMNO' || user.role === 'DOCENTE') {
+    const where = { reporterId: user.id };
+    const [total, statusRows, priorityRows] = await Promise.all([
+      prisma.incidence.count({ where }),
+      prisma.incidence.groupBy({ by: ['status'], where, _count: { _all: true } }),
+      prisma.incidence.groupBy({ by: ['priority'], where, _count: { _all: true } }),
+    ]);
+
+    return {
+      role: user.role,
+      scope: 'own',
+      totals: { total, reportedByMe: total },
+      byStatus: countBy(statusRows, 'status', STATUSES),
+      byPriority: countBy(priorityRows, 'priority', PRIORITIES),
+    };
+  }
+
+  if (user.role === 'SOPORTE') {
+    const assignedWhere = { assigneeId: user.id };
+    const [assignedToMe, availablePending, resolvedByMe, statusRows, priorityRows] = await Promise.all([
+      prisma.incidence.count({ where: assignedWhere }),
+      prisma.incidence.count({ where: { status: 'PENDIENTE', assigneeId: null } }),
+      prisma.incidence.count({ where: { assigneeId: user.id, status: 'RESUELTA' } }),
+      prisma.incidence.groupBy({ by: ['status'], where: assignedWhere, _count: { _all: true } }),
+      prisma.incidence.groupBy({ by: ['priority'], where: assignedWhere, _count: { _all: true } }),
+    ]);
+
+    return {
+      role: user.role,
+      scope: 'assigned',
+      totals: { assignedToMe, availablePending, resolvedByMe },
+      byStatus: countBy(statusRows, 'status', STATUSES),
+      byPriority: countBy(priorityRows, 'priority', PRIORITIES),
+    };
+  }
+
+  if (user.role === 'COORDINADOR' || user.role === 'ADMINISTRADOR') {
+    const [total, statusRows, priorityRows, categories, categoryRows] = await Promise.all([
+      prisma.incidence.count(),
+      prisma.incidence.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.incidence.groupBy({ by: ['priority'], _count: { _all: true } }),
+      prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+      prisma.incidence.groupBy({ by: ['categoryId'], _count: { _all: true } }),
+    ]);
+
+    return {
+      role: user.role,
+      scope: 'global',
+      totals: { total },
+      byStatus: countBy(statusRows, 'status', STATUSES),
+      byPriority: countBy(priorityRows, 'priority', PRIORITIES),
+      byCategory: categories.map((category) => ({
+        categoryId: category.id,
+        name: category.name,
+        count: categoryRows.find((row) => row.categoryId === category.id)?._count._all ?? 0,
+      })),
+    };
+  }
+
+  throw new HttpError(403, 'Rol no reconocido para consultar métricas');
+}
+
 module.exports = {
   create,
   list,
   getById,
   assign,
+  selfAssign,
   updateStatus,
+  stats,
   PRIORITIES,
   STATUSES,
 };
