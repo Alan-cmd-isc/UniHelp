@@ -1,5 +1,5 @@
 const express = require('express');
-const { create, list, detail, assign, selfAssign, updateStatus, stats } = require('../controllers/incidence.controller');
+const { create, list, detail, assign, selfAssign, updateStatus, addComment, history, stats } = require('../controllers/incidence.controller');
 const { authMiddleware } = require('../middlewares/auth.middleware');
 const roleMiddleware = require('../middlewares/role.middleware');
 
@@ -14,6 +14,10 @@ router.get('/', list);
 router.get('/stats', stats);
 
 router.get('/:id', detail);
+
+// Seguimiento: historial de solo lectura y comentarios operativos (no modifican el estado)
+router.get('/:id/history', history);
+router.post('/:id/comments', addComment);
 
 // Asignación/reasignación de técnico: solo Coordinador y Administrador
 router.patch('/:id/assign', roleMiddleware('COORDINADOR', 'ADMINISTRADOR'), assign);

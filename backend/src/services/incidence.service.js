@@ -1,18 +1,12 @@
 const prisma = require('../config/prisma');
 const { HttpError } = require('../utils/httpError');
 const { PUBLIC_USER_SELECT } = require('../utils/selects');
+const { STATUSES, assertStatusChange } = require('../utils/stateMachine');
 
 const PRIORITIES = ['BAJA', 'MEDIA', 'ALTA', 'CRITICA'];
-const STATUSES = ['PENDIENTE', 'ASIGNADA', 'EN_PROCESO', 'RESUELTA', 'CANCELADA'];
 
-// Transiciones permitidas del flujo Pendiente -> Asignada -> En Proceso -> Resuelta
-const ALLOWED_TRANSITIONS = {
-  PENDIENTE: ['ASIGNADA', 'CANCELADA'],
-  ASIGNADA: ['EN_PROCESO', 'CANCELADA'],
-  EN_PROCESO: ['RESUELTA', 'CANCELADA'],
-  RESUELTA: [],
-  CANCELADA: [],
-};
+// Campos públicos del actor que se incluyen en el historial
+const ACTOR_SELECT = { id: true, name: true, role: true };
 
 const INCIDENCE_INCLUDE = {
   category: { select: { id: true, name: true, description: true, active: true } },
@@ -253,43 +247,26 @@ async function updateStatus(actor, id, body = {}) {
 
   const comment = body.comment && String(body.comment).trim() ? String(body.comment).trim() : null;
 
-  // Permisos por rol (matriz_actores.md)
+  // Propiedad/asignación según matriz_actores.md (el flujo y los roles los valida la máquina de estados)
   if (actor.role === 'ALUMNO' || actor.role === 'DOCENTE') {
     if (incidence.reporterId !== actor.id) {
       throw new HttpError(403, 'Solo puede gestionar sus propias incidencias');
-    }
-    if (incidence.status !== 'PENDIENTE') {
-      throw new HttpError(403, 'Solo puede cancelar una incidencia mientras esté en estado PENDIENTE');
-    }
-    if (newStatus !== 'CANCELADA') {
-      throw new HttpError(403, 'Como creador solo puede cancelar su incidencia');
     }
   } else if (actor.role === 'SOPORTE') {
     if (incidence.assigneeId !== actor.id) {
       throw new HttpError(403, 'Solo puede actualizar incidencias asignadas a usted');
     }
-    if (!['EN_PROCESO', 'RESUELTA', 'CANCELADA'].includes(newStatus)) {
-      throw new HttpError(403, 'El personal de soporte solo puede pasar a EN_PROCESO, RESUELTA o CANCELADA');
-    }
   } else if (actor.role !== 'COORDINADOR' && actor.role !== 'ADMINISTRADOR') {
     throw new HttpError(403, 'Rol no autorizado para cambiar el estado');
   }
 
-  if (newStatus === incidence.status) {
-    throw new HttpError(400, `La incidencia ya se encuentra en estado ${newStatus}`);
-  }
-
-  // El ADMINISTRADOR puede forzar cualquier transición; el resto respeta el flujo
-  if (actor.role !== 'ADMINISTRADOR' && !ALLOWED_TRANSITIONS[incidence.status].includes(newStatus)) {
-    throw new HttpError(
-      400,
-      `Transición no permitida: ${incidence.status} → ${newStatus}`,
-    );
-  }
-
-  if ((newStatus === 'RESUELTA' || newStatus === 'CANCELADA') && !comment) {
-    throw new HttpError(400, `Debe registrar un comentario al pasar la incidencia a ${newStatus}`);
-  }
+  // Máquina de estados centralizada (T29): transiciones, roles y comentario obligatorio
+  assertStatusChange({
+    from: incidence.status,
+    to: newStatus,
+    role: actor.role,
+    comment,
+  });
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.incidence.update({
@@ -309,6 +286,63 @@ async function updateStatus(actor, id, body = {}) {
     });
 
     return updated;
+  });
+}
+
+// COMENTARIOS OPERATIVOS: nota de seguimiento sin cambiar el estado (T30)
+async function addComment(actor, id, body = {}) {
+  const incidence = await getRawIncidence(id);
+
+  // Visibilidad y autoría según matriz_actores.md
+  if (!canView(incidence, actor)) {
+    throw new HttpError(403, 'No tiene permisos para comentar esta incidencia');
+  }
+
+  if (actor.role === 'ALUMNO' || actor.role === 'DOCENTE') {
+    if (incidence.reporterId !== actor.id) {
+      throw new HttpError(403, 'Solo puede comentar sus propias incidencias');
+    }
+  } else if (actor.role === 'SOPORTE') {
+    if (incidence.assigneeId !== actor.id) {
+      throw new HttpError(403, 'Solo puede comentar incidencias asignadas a usted');
+    }
+  } else if (actor.role !== 'COORDINADOR' && actor.role !== 'ADMINISTRADOR') {
+    throw new HttpError(403, 'Rol no autorizado para comentar incidencias');
+  }
+
+  if (incidence.status === 'RESUELTA' || incidence.status === 'CANCELADA') {
+    throw new HttpError(400, 'No se pueden agregar comentarios a una incidencia resuelta o cancelada');
+  }
+
+  const comment = body.comment && String(body.comment).trim() ? String(body.comment).trim() : null;
+  if (!comment) {
+    throw new HttpError(400, 'El comentario es obligatorio');
+  }
+
+  return prisma.incidenceHistory.create({
+    data: {
+      incidenceId: incidence.id,
+      userId: actor.id,
+      previousStatus: incidence.status,
+      newStatus: incidence.status,
+      comment,
+    },
+    include: { user: { select: ACTOR_SELECT } },
+  });
+}
+
+// HISTORIAL: línea de tiempo cronológica de la incidencia (T31)
+async function getHistory(actor, id) {
+  const incidence = await getRawIncidence(id);
+
+  if (!canView(incidence, actor)) {
+    throw new HttpError(403, 'No tiene permisos para ver el historial de esta incidencia');
+  }
+
+  return prisma.incidenceHistory.findMany({
+    where: { incidenceId: incidence.id },
+    orderBy: { createdAt: 'asc' },
+    include: { user: { select: ACTOR_SELECT } },
   });
 }
 
@@ -429,6 +463,8 @@ module.exports = {
   assign,
   selfAssign,
   updateStatus,
+  addComment,
+  getHistory,
   stats,
   PRIORITIES,
   STATUSES,

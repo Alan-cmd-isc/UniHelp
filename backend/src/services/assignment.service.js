@@ -1,8 +1,7 @@
 const prisma = require('../config/prisma');
 const { HttpError } = require('../utils/httpError');
 const { PUBLIC_USER_SELECT } = require('../utils/selects');
-
-const STATUSES = ['PENDIENTE', 'ASIGNADA', 'EN_PROCESO', 'RESUELTA', 'CANCELADA'];
+const { STATUSES } = require('../utils/stateMachine');
 
 // GET /api/assignments/my-incidences
 // Devuelve solo las incidencias asignadas al usuario autenticado.

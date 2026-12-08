@@ -59,6 +59,29 @@ async function selfAssign(req, res, next) {
   }
 }
 
+// POST /api/incidences/:id/comments
+async function addComment(req, res, next) {
+  try {
+    const entry = await incidenceService.addComment(req.user, req.params.id, req.body || {});
+    return res.status(201).json({
+      message: 'Comentario registrado correctamente',
+      entry,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// GET /api/incidences/:id/history
+async function history(req, res, next) {
+  try {
+    const entries = await incidenceService.getHistory(req.user, req.params.id);
+    return res.status(200).json({ total: entries.length, histories: entries });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // GET /api/incidences/stats
 async function stats(req, res, next) {
   try {
@@ -82,4 +105,4 @@ async function updateStatus(req, res, next) {
   }
 }
 
-module.exports = { create, list, detail, assign, selfAssign, updateStatus, stats };
+module.exports = { create, list, detail, assign, selfAssign, updateStatus, addComment, history, stats };
