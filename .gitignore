@@ -16,6 +16,9 @@ dist/
 build/
 *.local
 
+# Caché de Vite
+.vite/
+
 # Logs
 logs/
 *.log
