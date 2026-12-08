@@ -6,6 +6,9 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 
 const authRoutes = require('./routes/auth.routes');
+const categoryRoutes = require('./routes/category.routes');
+const userRoutes = require('./routes/user.routes');
+const incidenceRoutes = require('./routes/incidence.routes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -23,6 +26,9 @@ app.get('/api/health', (req, res) => {
 
 // Módulos de la API
 app.use('/api/auth', authRoutes);
+app.use('/api/categories', categoryRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/incidences', incidenceRoutes);
 
 // Rutas no encontradas
 app.use((req, res) => {

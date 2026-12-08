@@ -1,29 +1,12 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/prisma');
 const { signToken } = require('../utils/jwt');
+const { HttpError } = require('../utils/httpError');
+const { PUBLIC_USER_SELECT } = require('../utils/selects');
 
 const ROLES_VALIDOS = ['ALUMNO', 'DOCENTE', 'SOPORTE', 'COORDINADOR', 'ADMINISTRADOR'];
 const SALT_ROUNDS = 10;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Campos que se devuelven al cliente (nunca el password)
-const PUBLIC_USER_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  role: true,
-  area: true,
-  active: true,
-  createdAt: true,
-  updatedAt: true,
-};
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 function toPublicUser(user) {
   if (!user) return user;

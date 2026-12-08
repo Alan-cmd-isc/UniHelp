@@ -1,0 +1,323 @@
+const prisma = require('../config/prisma');
+const { HttpError } = require('../utils/httpError');
+const { PUBLIC_USER_SELECT } = require('../utils/selects');
+
+const PRIORITIES = ['BAJA', 'MEDIA', 'ALTA', 'CRITICA'];
+const STATUSES = ['PENDIENTE', 'ASIGNADA', 'EN_PROCESO', 'RESUELTA', 'CANCELADA'];
+
+// Transiciones permitidas del flujo Pendiente -> Asignada -> En Proceso -> Resuelta
+const ALLOWED_TRANSITIONS = {
+  PENDIENTE: ['ASIGNADA', 'CANCELADA'],
+  ASIGNADA: ['EN_PROCESO', 'CANCELADA'],
+  EN_PROCESO: ['RESUELTA', 'CANCELADA'],
+  RESUELTA: [],
+  CANCELADA: [],
+};
+
+const INCIDENCE_INCLUDE = {
+  category: { select: { id: true, name: true, description: true, active: true } },
+  reporter: { select: PUBLIC_USER_SELECT },
+  assignee: { select: PUBLIC_USER_SELECT },
+};
+
+const DETAIL_INCLUDE = {
+  ...INCIDENCE_INCLUDE,
+  history: {
+    orderBy: { createdAt: 'asc' },
+    include: { user: { select: PUBLIC_USER_SELECT } },
+  },
+};
+
+function toInt(value) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+// Visibilidad de listado según matriz_actores.md
+function visibilityFilter(user) {
+  switch (user.role) {
+    case 'ALUMNO':
+    case 'DOCENTE':
+      return { reporterId: user.id };
+    case 'SOPORTE':
+      return { OR: [{ assigneeId: user.id }, { status: 'PENDIENTE' }] };
+    case 'COORDINADOR':
+    case 'ADMINISTRADOR':
+      return {};
+    default:
+      throw new HttpError(403, 'Rol no reconocido para consultar incidencias');
+  }
+}
+
+// Visibilidad de una incidencia concreta
+function canView(incidence, user) {
+  switch (user.role) {
+    case 'ALUMNO':
+    case 'DOCENTE':
+      return incidence.reporterId === user.id;
+    case 'SOPORTE':
+      return incidence.assigneeId === user.id || incidence.status === 'PENDIENTE';
+    case 'COORDINADOR':
+    case 'ADMINISTRADOR':
+      return true;
+    default:
+      return false;
+  }
+}
+
+async function create(user, body = {}) {
+  const errors = [];
+
+  const title = body.title && String(body.title).trim();
+  const description = body.description && String(body.description).trim();
+  const location = body.location && String(body.location).trim();
+  const categoryId = toInt(body.categoryId);
+  const priority = body.priority ? String(body.priority).trim().toUpperCase() : 'MEDIA';
+
+  if (!title) errors.push('El título es obligatorio');
+  if (!description) errors.push('La descripción es obligatoria');
+  if (!location) errors.push('La ubicación (aula/laboratorio) es obligatoria');
+  if (!categoryId) errors.push('La categoría es obligatoria y debe ser un id válido');
+  if (!PRIORITIES.includes(priority)) {
+    errors.push(`Prioridad inválida. Valores permitidos: ${PRIORITIES.join(', ')}`);
+  }
+
+  if (errors.length > 0) {
+    throw new HttpError(400, errors.join('. '));
+  }
+
+  const category = await prisma.category.findUnique({ where: { id: categoryId } });
+  if (!category || !category.active) {
+    throw new HttpError(400, 'La categoría no existe o está inactiva');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const incidence = await tx.incidence.create({
+      data: {
+        title,
+        description,
+        location,
+        priority,
+        status: 'PENDIENTE',
+        categoryId,
+        reporterId: user.id,
+      },
+      include: INCIDENCE_INCLUDE,
+    });
+
+    await tx.incidenceHistory.create({
+      data: {
+        incidenceId: incidence.id,
+        userId: user.id,
+        previousStatus: null,
+        newStatus: 'PENDIENTE',
+        comment: 'Incidencia registrada con estado inicial PENDIENTE',
+      },
+    });
+
+    return incidence;
+  });
+}
+
+async function list(user, query = {}) {
+  const conditions = [];
+
+  const visibility = visibilityFilter(user);
+  if (Object.keys(visibility).length > 0) conditions.push(visibility);
+
+  if (query.status) {
+    const status = String(query.status).toUpperCase();
+    if (!STATUSES.includes(status)) {
+      throw new HttpError(400, `Estado inválido. Valores permitidos: ${STATUSES.join(', ')}`);
+    }
+    conditions.push({ status });
+  }
+
+  if (query.priority) {
+    const priority = String(query.priority).toUpperCase();
+    if (!PRIORITIES.includes(priority)) {
+      throw new HttpError(400, `Prioridad inválida. Valores permitidos: ${PRIORITIES.join(', ')}`);
+    }
+    conditions.push({ priority });
+  }
+
+  if (query.categoryId) {
+    const categoryId = toInt(query.categoryId);
+    if (!categoryId) throw new HttpError(400, 'El filtro categoryId debe ser un id válido');
+    conditions.push({ categoryId });
+  }
+
+  if (query.search && String(query.search).trim()) {
+    const search = String(query.search).trim();
+    conditions.push({
+      OR: [
+        { title: { contains: search } },
+        { description: { contains: search } },
+        { location: { contains: search } },
+      ],
+    });
+  }
+
+  const where = conditions.length > 0 ? { AND: conditions } : {};
+
+  const incidences = await prisma.incidence.findMany({
+    where,
+    include: INCIDENCE_INCLUDE,
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return incidences;
+}
+
+async function getById(user, id) {
+  const incidenceId = toInt(id);
+  if (!incidenceId) throw new HttpError(400, 'El id de la incidencia debe ser un número válido');
+
+  const incidence = await prisma.incidence.findUnique({
+    where: { id: incidenceId },
+    include: DETAIL_INCLUDE,
+  });
+
+  if (!incidence) {
+    throw new HttpError(404, 'Incidencia no encontrada');
+  }
+
+  if (!canView(incidence, user)) {
+    throw new HttpError(403, 'No tiene permisos para ver esta incidencia');
+  }
+
+  const { history, ...data } = incidence;
+  return { ...data, histories: history };
+}
+
+async function assign(actor, id, body = {}) {
+  const incidence = await getRawIncidence(id);
+
+  if (incidence.status === 'RESUELTA' || incidence.status === 'CANCELADA') {
+    throw new HttpError(400, 'No se puede asignar una incidencia resuelta o cancelada');
+  }
+
+  const assigneeId = toInt(body.assigneeId);
+  if (!assigneeId) {
+    throw new HttpError(400, 'El assigneeId es obligatorio y debe ser un id válido');
+  }
+
+  const assignee = await prisma.user.findUnique({ where: { id: assigneeId } });
+  if (!assignee || assignee.role !== 'SOPORTE') {
+    throw new HttpError(400, 'El técnico asignado debe ser un usuario con rol SOPORTE');
+  }
+  if (!assignee.active) {
+    throw new HttpError(400, 'El técnico asignado está inactivo');
+  }
+
+  const newStatus = incidence.status === 'PENDIENTE' ? 'ASIGNADA' : incidence.status;
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.incidence.update({
+      where: { id: incidence.id },
+      data: { assigneeId: assignee.id, status: newStatus },
+      include: INCIDENCE_INCLUDE,
+    });
+
+    await tx.incidenceHistory.create({
+      data: {
+        incidenceId: incidence.id,
+        userId: actor.id,
+        previousStatus: incidence.status,
+        newStatus,
+        comment: `Asignada al técnico ${assignee.name} (${assignee.email})`,
+      },
+    });
+
+    return updated;
+  });
+}
+
+async function getRawIncidence(id) {
+  const incidenceId = toInt(id);
+  if (!incidenceId) throw new HttpError(400, 'El id de la incidencia debe ser un número válido');
+
+  const incidence = await prisma.incidence.findUnique({ where: { id: incidenceId } });
+  if (!incidence) throw new HttpError(404, 'Incidencia no encontrada');
+
+  return incidence;
+}
+
+async function updateStatus(actor, id, body = {}) {
+  const incidence = await getRawIncidence(id);
+
+  const newStatus = body.status ? String(body.status).trim().toUpperCase() : null;
+  if (!newStatus || !STATUSES.includes(newStatus)) {
+    throw new HttpError(400, `Estado inválido. Valores permitidos: ${STATUSES.join(', ')}`);
+  }
+
+  const comment = body.comment && String(body.comment).trim() ? String(body.comment).trim() : null;
+
+  // Permisos por rol (matriz_actores.md)
+  if (actor.role === 'ALUMNO' || actor.role === 'DOCENTE') {
+    if (incidence.reporterId !== actor.id) {
+      throw new HttpError(403, 'Solo puede gestionar sus propias incidencias');
+    }
+    if (incidence.status !== 'PENDIENTE') {
+      throw new HttpError(403, 'Solo puede cancelar una incidencia mientras esté en estado PENDIENTE');
+    }
+    if (newStatus !== 'CANCELADA') {
+      throw new HttpError(403, 'Como creador solo puede cancelar su incidencia');
+    }
+  } else if (actor.role === 'SOPORTE') {
+    if (incidence.assigneeId !== actor.id) {
+      throw new HttpError(403, 'Solo puede actualizar incidencias asignadas a usted');
+    }
+    if (!['EN_PROCESO', 'RESUELTA', 'CANCELADA'].includes(newStatus)) {
+      throw new HttpError(403, 'El personal de soporte solo puede pasar a EN_PROCESO, RESUELTA o CANCELADA');
+    }
+  } else if (actor.role !== 'COORDINADOR' && actor.role !== 'ADMINISTRADOR') {
+    throw new HttpError(403, 'Rol no autorizado para cambiar el estado');
+  }
+
+  if (newStatus === incidence.status) {
+    throw new HttpError(400, `La incidencia ya se encuentra en estado ${newStatus}`);
+  }
+
+  // El ADMINISTRADOR puede forzar cualquier transición; el resto respeta el flujo
+  if (actor.role !== 'ADMINISTRADOR' && !ALLOWED_TRANSITIONS[incidence.status].includes(newStatus)) {
+    throw new HttpError(
+      400,
+      `Transición no permitida: ${incidence.status} → ${newStatus}`,
+    );
+  }
+
+  if ((newStatus === 'RESUELTA' || newStatus === 'CANCELADA') && !comment) {
+    throw new HttpError(400, `Debe registrar un comentario al pasar la incidencia a ${newStatus}`);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.incidence.update({
+      where: { id: incidence.id },
+      data: { status: newStatus },
+      include: INCIDENCE_INCLUDE,
+    });
+
+    await tx.incidenceHistory.create({
+      data: {
+        incidenceId: incidence.id,
+        userId: actor.id,
+        previousStatus: incidence.status,
+        newStatus,
+        comment,
+      },
+    });
+
+    return updated;
+  });
+}
+
+module.exports = {
+  create,
+  list,
+  getById,
+  assign,
+  updateStatus,
+  PRIORITIES,
+  STATUSES,
+};
