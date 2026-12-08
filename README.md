@@ -279,6 +279,7 @@ UniHelp/
 | 6 — Máquina de estados, comentarios e historial inmutable | [`evidencias/informe_fase6_historial.md`](evidencias/informe_fase6_historial.md) |
 | 7 — Frontend React + Vite | [`evidencias/informe_fase7_frontend.md`](evidencias/informe_fase7_frontend.md) |
 | 8 — Cierre, E2E y verificación final | [`evidencias/informe_fase8_cierre.md`](evidencias/informe_fase8_cierre.md) |
+| Manual visual con capturas | [`evidencias/manual_visual_unihelp.md`](evidencias/manual_visual_unihelp.md) |
 
 ---
 
